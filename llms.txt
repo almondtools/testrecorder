@@ -1,0 +1,92 @@
+# Testrecorder
+
+> Testrecorder is a semi-automatic unit test generator for Java. A Java agent captures the state before and after calls of selected methods in a running program (arguments, results, fields, global variables, exceptions, input/output) and generates ready-to-run JUnit test classes (Java source files) that replay the recorded interaction. The typical use is creating characterization tests for legacy code that has no tests.
+
+Key facts:
+
+- Testrecorder records method calls (not GUI/web interactions) and records real interactions only (no fuzzing, no randomness, no static analysis).
+- Methods to record are annotated with `@Recorded` (`net.amygdalum.testrecorder.profile.Recorded`).
+- Configuration is loaded from a directory `agentconfig` (on the classpath or in the working directory). Each file is named after a configuration interface and contains the implementing class name, at least:
+  - `net.amygdalum.testrecorder.profile.SerializationProfile` - which classes/methods/fields are analyzed, included or excluded (usually a subclass of `net.amygdalum.testrecorder.DefaultSerializationProfile` overriding `getClasses()`, e.g. with `Classes.byPackage("...")`)
+  - `net.amygdalum.testrecorder.profile.SnapshotConsumer` - receives each recorded `ContextSnapshot`; usually a subclass of `net.amygdalum.testrecorder.generator.ScheduledTestGenerator` (constructor takes an `AgentConfiguration`; set `generateTo` and call `dumpOnShutdown(true)`)
+- The program is run with `-javaagent:testrecorder-agent-<version>-agent.jar`; the generated tests are written when the program shuts down.
+- Generated tests use Hamcrest matchers (e.g. `GenericMatcher`) from `testrecorder-runtime`, which must be on the test classpath. JUnit 4 and JUnit 5 test templates are supported.
+- The API (serialization of objects, generation of setup and matcher code) can also be used directly and extended with custom serializers/deserializers.
+
+Minimal example:
+
+```java
+public class FizzBuzz {
+    @Recorded
+    public String fizzBuzz(int i) { ... }
+}
+
+public class SerializationProfile extends DefaultSerializationProfile {
+    @Override
+    public List<Classes> getClasses() {
+        return asList(Classes.byPackage("fizzbuzz"));
+    }
+}
+
+public class TestGenerator extends ScheduledTestGenerator {
+    public TestGenerator(AgentConfiguration config) {
+        super(config);
+        this.generateTo = Paths.get("target/generated");
+        this.dumpOnShutdown(true);
+    }
+}
+```
+
+Artifacts (groupId `net.amygdalum`):
+
+- `testrecorder-annotations` - the `@Recorded` annotation (compile dependency of the recorded code)
+- `testrecorder-agent` - the recording agent and the configuration/serialization/test generation API; the `-agent.jar` classifier is the runnable Java agent
+- `testrecorder-runtime` - runtime support (matchers, setup helpers) needed to compile and run the generated tests
+
+Requirements and limitations:
+
+- Java 8. Testrecorder was built for Java 8; Java 9+ (module system, restricted reflective access) is not officially supported.
+- The API is not yet stable; Testrecorder is an expert tool that may need custom configuration and extensions.
+- Serialization may not cover static fields, synthetic fields, native state, proxies or state that influences object access (e.g. modification counters in collections); such cases need custom serializers/deserializers.
+
+## Documentation
+
+- [Overview and examples](https://testrecorder.amygdalum.net/): introduction, basic usage step by step, benefits and limitations
+- [Download and Maven coordinates](https://testrecorder.amygdalum.net/download.html): jar downloads and Maven dependencies for all artifacts
+- [README](https://github.com/almondtools/testrecorder/blob/master/README.md): project overview, documentation index and Maven dependencies
+- [Architecture](https://github.com/almondtools/testrecorder/blob/master/doc/Architecture.md): how recording (serialization) and test generation (deserialization) work
+- [Tuning the Output](https://github.com/almondtools/testrecorder/blob/master/doc/TuningOutput.md): configuring the generated test code
+- [Excluding Objects from Recording](https://github.com/almondtools/testrecorder/blob/master/doc/ExcludingObjects.md): keeping huge or irrelevant objects out of recordings
+- [Recording Input/Output](https://github.com/almondtools/testrecorder/blob/master/doc/RecordingIO.md): recording and replaying I/O interactions
+- [Recording Enterprise Java](https://github.com/almondtools/testrecorder/blob/master/doc/RecordingEE.md): recording in enterprise Java scenarios beyond plain old Java
+- [API](https://github.com/almondtools/testrecorder/blob/master/doc/API.md): using the Testrecorder API to serialize data and generate code
+- [Extending Testrecorder](https://github.com/almondtools/testrecorder/blob/master/doc/Extending.md): custom serializers, deserializers and other components
+- [Creating a Custom Agent](https://github.com/almondtools/testrecorder/blob/master/doc/CreatingCustomAgents.md): building an own recording agent
+- [Troubleshooting](https://github.com/almondtools/testrecorder/blob/master/doc/Troubleshooting.md): known issues such as timeouts and fatal errors and how to avoid them
+- [Examples](https://github.com/almondtools/testrecorder-examples): example projects using Testrecorder
+
+## Maven
+
+```xml
+<dependency>
+    <groupId>net.amygdalum</groupId>
+    <artifactId>testrecorder-annotations</artifactId>
+    <version>0.10.5</version>
+</dependency>
+<dependency>
+    <groupId>net.amygdalum</groupId>
+    <artifactId>testrecorder-agent</artifactId>
+    <version>0.10.5</version>
+</dependency>
+<dependency>
+    <groupId>net.amygdalum</groupId>
+    <artifactId>testrecorder-runtime</artifactId>
+    <version>0.10.5</version>
+</dependency>
+```
+
+## Optional
+
+- [License](https://testrecorder.amygdalum.net/license.html): GNU Lesser General Public License (Version 3)
+- [Source code](https://github.com/almondtools/testrecorder)
+- [Sitemap](https://testrecorder.amygdalum.net/sitemap.xml)

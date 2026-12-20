@@ -1,0 +1,8 @@
+# All crawlers, including AI crawlers (GPTBot, ClaudeBot, PerplexityBot,
+# Google-Extended, ...), may read the whole site.
+# A summary for language models is at /llms.txt.
+
+User-agent: *
+Allow: /
+
+Sitemap: https://testrecorder.amygdalum.net/sitemap.xml
